@@ -8,7 +8,11 @@ import {
     setLocalSongFavorite,
 } from '@/services/foliaPlaylist/foliaPlaylistService';
 import { FOLIA_PLAYLISTS_STATE_KEY, foliaPlaylistsDatabase } from '@/services/foliaPlaylist/foliaPlaylistDatabase';
-import { LEGACY_LOCAL_PLAYLISTS_CACHE_KEY, convertLegacyLocalPlaylists } from '@/services/foliaPlaylist/localPlaylistMigration';
+import {
+    LEGACY_CUSTOM_PLAYLIST_TRACK_PREFIX,
+    LEGACY_LOCAL_PLAYLISTS_CACHE_KEY,
+    convertLegacyLocalPlaylists,
+} from '@/services/foliaPlaylist/localPlaylistMigration';
 import { appDatabase } from '@/services/appDatabase';
 import type { LocalSong, UnifiedSong } from '@/types';
 import type { FoliaPlaylist } from '@/types/foliaPlaylist';
@@ -252,5 +256,117 @@ describe('local playlist migration', () => {
         const playlists = await getFoliaPlaylists();
 
         expect(keysOf(playlists.find(playlist => playlist.id === 'p'))).toEqual(['local:a', 'local:b']);
+    });
+
+    it('migrates legacy mixed custom tracks (online/bilibili) stored under custom_playlist_track_*', async () => {
+        await appDatabase.local_music.bulkPut([createSong('a')]);
+        const neteaseTrack = {
+            id: 98765,
+            name: 'An Avenue',
+            artists: [{ id: 1, name: 'tsunenori' }],
+            album: { id: 2, name: 'Landscape', picUrl: 'https://example.com/avenue.jpg' },
+            durationMs: 254000,
+            sourceRef: { kind: 'online', providerId: 'netease', mediaId: '98765' },
+        };
+        const biliTrack = {
+            id: 'BV1xx411c7mD:1',
+            name: 'Small Cherry',
+            artists: [{ id: 2, name: '中山マミ' }],
+            album: { id: 3, name: 'D.C.', picUrl: 'https://example.com/cherry.jpg' },
+            durationMs: 210000,
+            sourceRef: { kind: 'online', providerId: 'bilibili', mediaId: 'BV1xx411c7mD:1' },
+        };
+        await appDatabase.api_cache.bulkPut([
+            { key: `${LEGACY_CUSTOM_PLAYLIST_TRACK_PREFIX}online:netease:98765`, data: neteaseTrack, timestamp: 1 },
+            { key: `${LEGACY_CUSTOM_PLAYLIST_TRACK_PREFIX}online:bilibili:BV1xx411c7mD:1`, data: biliTrack, timestamp: 1 },
+        ]);
+        await putLegacy([
+            {
+                id: 'local_playlist_fav',
+                name: 'Liked Songs',
+                songIds: ['online:netease:98765', 'a', 'online:bilibili:BV1xx411c7mD:1'],
+                createdAt: 10,
+                updatedAt: 20,
+                isFavorite: true,
+            },
+        ]);
+
+        const playlists = await getFoliaPlaylists();
+        expect(playlists).toHaveLength(1);
+        expect(keysOf(playlists[0])).toEqual([
+            'online:netease:98765',
+            'local:a',
+            'online:bilibili:BV1xx411c7mD:1',
+        ]);
+        expect(typeof (await readState())?.customTracksBackfilledAt).toBe('number');
+    });
+
+    it('backfills dropped custom tracks once when an earlier migration already stamped importedAt', async () => {
+        await appDatabase.local_music.bulkPut([createSong('a')]);
+        const neteaseTrack = {
+            id: 555,
+            name: 'Migrated Track',
+            artists: [{ id: 1, name: 'Artist' }],
+            album: { id: 2, name: 'Album', picUrl: 'https://example.com/pic.jpg' },
+            durationMs: 180000,
+            sourceRef: { kind: 'online', providerId: 'netease', mediaId: '555' },
+        };
+        await appDatabase.api_cache.put({
+            key: `${LEGACY_CUSTOM_PLAYLIST_TRACK_PREFIX}online:netease:555`,
+            data: neteaseTrack,
+            timestamp: 1,
+        });
+        await putLegacy([
+            {
+                id: 'local_playlist_fav',
+                name: 'Liked Songs',
+                songIds: ['a', 'online:netease:555'],
+                createdAt: 10,
+                updatedAt: 20,
+                isFavorite: true,
+            },
+        ]);
+
+        // Simulate a DB that already ran upstream's local-only migration (custom track was dropped, importedAt stamped, no customTracksBackfilledAt).
+        await foliaPlaylistsDatabase.playlists.put({
+            id: 'local_playlist_fav',
+            name: 'Liked Songs',
+            createdAt: 10,
+            updatedAt: 20,
+            isFavorite: true,
+            rank: 0,
+            entryCount: 1,
+            coverLocalSongIds: ['a'],
+        });
+        await foliaPlaylistsDatabase.entries.put({
+            playlistId: 'local_playlist_fav',
+            key: 'local:a',
+            pos: 1000,
+            localSongId: 'a',
+            addedAt: 10,
+            song: {
+                id: 'a',
+                name: 'Title a',
+                artists: [{ id: 0, name: 'Artist' }],
+                album: { id: 0, name: 'Album' },
+                durationMs: 1000,
+                isLocal: true,
+                localRef: { songId: 'a' },
+                sourceRef: { kind: 'local', mediaId: 'a' },
+            } as unknown as UnifiedSong,
+        });
+        await foliaPlaylistsDatabase.meta.put({
+            key: FOLIA_PLAYLISTS_STATE_KEY,
+            version: 1,
+            importedAt: 100,
+            importedFrom: 'local-playlists',
+            importedCount: 1,
+        });
+        await reopen();
+
+        const playlists = await getFoliaPlaylists();
+        expect(playlists).toHaveLength(1);
+        expect(keysOf(playlists[0])).toEqual(['local:a', 'online:netease:555']);
+        expect(typeof (await readState())?.customTracksBackfilledAt).toBe('number');
     });
 });

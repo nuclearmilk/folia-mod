@@ -1,4 +1,5 @@
 import Dexie from 'dexie';
+import type { SongResult } from '../../types';
 import type { FoliaPlaylist, FoliaPlaylistEntry, FoliaPlaylistSummary } from '../../types/foliaPlaylist';
 import { getFoliaEntryLocalSongId } from '../../utils/foliaPlaylistEntries';
 import { appDatabase } from '../appDatabase';
@@ -21,7 +22,12 @@ import {
     parseFoliaPlaylistRow,
     parseFoliaPlaylistsMeta,
 } from './foliaPlaylistRows';
-import { LEGACY_LOCAL_PLAYLISTS_CACHE_KEY, convertLegacyLocalPlaylists } from './localPlaylistMigration';
+import {
+    LEGACY_CUSTOM_PLAYLIST_TRACK_PREFIX,
+    LEGACY_LOCAL_PLAYLISTS_CACHE_KEY,
+    convertLegacyLocalPlaylists,
+    planLegacyCustomTrackBackfill,
+} from './localPlaylistMigration';
 import { getDuplicateImportSongKey } from './localSongDuplicates';
 
 // src/services/foliaPlaylist/foliaPlaylistStorage.ts
@@ -150,8 +156,11 @@ const coverOf = (entries: readonly FoliaPlaylistEntry[]): Pick<FoliaPlaylistRow,
         if (localSongId !== null) {
             if (localSongIds.length < FOLIA_COVER_LOCAL_SONG_LIMIT) localSongIds.push(localSongId);
         } else if (coverUrl === undefined) {
-            const url = (entry.song as { album?: { coverUrl?: unknown } } | undefined)?.album?.coverUrl;
-            if (typeof url === 'string' && url) {
+            const album = (entry.song as { album?: { coverUrl?: unknown; picUrl?: unknown } } | undefined)?.album;
+            const url = typeof album?.coverUrl === 'string' && album.coverUrl
+                ? album.coverUrl
+                : (typeof album?.picUrl === 'string' && album.picUrl ? album.picUrl : undefined);
+            if (url) {
                 coverUrl = url;
                 coverKey = entry.key;
             }
@@ -207,6 +216,89 @@ const putImportedMark = async (importedFrom: FoliaPlaylistsStateRow['importedFro
     });
 };
 
+const loadLegacyCustomTracks = async (): Promise<Map<string, SongResult>> => {
+    const cache = appDatabase.api_cache;
+    const rows = await cache.where(':id').startsWith(LEGACY_CUSTOM_PLAYLIST_TRACK_PREFIX).toArray();
+    const map = new Map<string, SongResult>();
+    for (const row of rows) {
+        if (typeof row.key !== 'string' || !row.key.startsWith(LEGACY_CUSTOM_PLAYLIST_TRACK_PREFIX)) continue;
+        const trackKey = row.key.slice(LEGACY_CUSTOM_PLAYLIST_TRACK_PREFIX.length);
+        if (trackKey && row.data && typeof row.data === 'object') {
+            map.set(trackKey, row.data as SongResult);
+        }
+    }
+    return map;
+};
+
+const backfillLegacyCustomTracks = async (): Promise<void> => {
+    const cache = appDatabase.api_cache;
+    const legacyRow = await cache.get(LEGACY_LOCAL_PLAYLISTS_CACHE_KEY);
+    const customTracks = legacyRow ? await loadLegacyCustomTracks() : new Map<string, SongResult>();
+
+    if (!legacyRow || customTracks.size === 0) {
+        await db.transaction('rw', db.meta, async () => {
+            const state = await db.meta.get(FOLIA_PLAYLISTS_STATE_KEY);
+            if (!state || state.customTracksBackfilledAt !== undefined) return;
+            await db.meta.put({ ...state, customTracksBackfilledAt: Date.now() });
+        });
+        return;
+    }
+
+    let restoredTracks = 0;
+    let restoredPlaylists = 0;
+    await db.transaction('rw', db.playlists, db.entries, db.meta, async () => {
+        const state = await db.meta.get(FOLIA_PLAYLISTS_STATE_KEY);
+        if (!state || state.customTracksBackfilledAt !== undefined) return;
+
+        const rows = await db.playlists.toArray();
+        const existingSummaries = await Promise.all(rows.map(async row => {
+            const existingRows = await entryRowsInOrder(row.id).toArray();
+            return {
+                id: row.id,
+                name: row.name,
+                isFavorite: row.isFavorite,
+                existingKeys: new Set(existingRows.map(e => e.key)),
+            };
+        }));
+
+        const plan = planLegacyCustomTrackBackfill(legacyRow.data, customTracks, existingSummaries);
+
+        for (const [playlistId, entriesToAppend] of plan.appendByPlaylistId.entries()) {
+            const row = await db.playlists.get(playlistId);
+            if (!row || entriesToAppend.length === 0) continue;
+            const currentRows = await entryRowsInOrder(playlistId).toArray();
+            const lastPos = currentRows.length > 0 ? currentRows[currentRows.length - 1].pos : null;
+            const positions = appendPositions(lastPos, entriesToAppend.length);
+            const addedRows = entriesToAppend.map((entry, idx) => toEntryRow(playlistId, entry, positions[idx]));
+            await db.entries.bulkPut(addedRows);
+            const allEntries = [...currentRows.map(fromEntryRow), ...entriesToAppend];
+            await db.playlists.put({
+                ...row,
+                entryCount: allEntries.length,
+                ...coverOf(allEntries),
+            });
+            restoredTracks += entriesToAppend.length;
+        }
+
+        let nextRank = rows.reduce((max, r) => Math.max(max, r.rank), -1) + 1;
+        for (const playlist of plan.createPlaylists) {
+            await putImportedPlaylist(playlist, nextRank);
+            nextRank += 1;
+            restoredPlaylists += 1;
+            restoredTracks += playlist.entries.length;
+        }
+
+        await db.meta.put({ ...state, customTracksBackfilledAt: Date.now() });
+    });
+
+    if (restoredTracks > 0 || restoredPlaylists > 0) {
+        console.info('[FoliaPlaylist] Backfilled legacy mixed custom tracks', {
+            restoredTracks,
+            restoredPlaylists,
+        });
+    }
+};
+
 const importLegacyStructure = async (): Promise<void> => {
     const cache = appDatabase.api_cache;
     const metaRow = await cache.get(FOLIA_PLAYLISTS_META_KEY);
@@ -236,15 +328,23 @@ const importLegacyStructure = async (): Promise<void> => {
             importedCount += 1;
         }
     } else {
-        // 更早的本地歌单（local_playlists 一行）：换算成歌单再搬。那一行只读。
+        // 更早的本地歌单（local_playlists 一行）：换算成歌单再搬（含旧版混合收藏夹的 custom_playlist_track_*）。那一行只读。
         const legacyRow = await cache.get(LEGACY_LOCAL_PLAYLISTS_CACHE_KEY);
         if (legacyRow) {
-            const converted = convertLegacyLocalPlaylists(legacyRow.data, await appDatabase.local_music.toArray());
+            const [localSongs, customTracks] = await Promise.all([
+                appDatabase.local_music.toArray(),
+                loadLegacyCustomTracks(),
+            ]);
+            const converted = convertLegacyLocalPlaylists(legacyRow.data, localSongs, Date.now(), customTracks);
             const moved = await db.transaction('rw', db.playlists, db.entries, db.meta, async () => {
                 const state = await db.meta.get(FOLIA_PLAYLISTS_STATE_KEY);
                 if (state?.importedAt !== undefined) return false;
                 for (const [index, playlist] of converted.playlists.entries()) await putImportedPlaylist(playlist, index);
                 await putImportedMark('local-playlists', converted.playlists.length);
+                const marked = await db.meta.get(FOLIA_PLAYLISTS_STATE_KEY);
+                if (marked) {
+                    await db.meta.put({ ...marked, customTracksBackfilledAt: Date.now() });
+                }
                 return true;
             });
             if (moved) {
@@ -296,6 +396,10 @@ const prepare = async (): Promise<void> => {
         if (!lostMark) await importLegacyStructure();
     }
     await ensureFavorite();
+    const afterImport = await db.meta.get(FOLIA_PLAYLISTS_STATE_KEY);
+    if (afterImport?.importedAt !== undefined && afterImport.customTracksBackfilledAt === undefined) {
+        await backfillLegacyCustomTracks();
+    }
 };
 
 /** 存储准备好（旧结构搬完、有「我喜欢的音乐」）之后才 resolve。每个读写操作都先等它；失败了下次再试。 */

@@ -45,6 +45,8 @@ export type FoliaPlaylistsStateRow = {
     /** 那次是从哪搬的、搬了几张（排查用）。 */
     importedFrom?: 'folia-rows' | 'local-playlists' | 'nothing';
     importedCount?: number;
+    /** 旧版混合本地收藏夹（custom_playlist_track_*）是否已完成补迁。 */
+    customTracksBackfilledAt?: number;
 };
 
 export class FoliaPlaylistsDatabase extends Dexie {
