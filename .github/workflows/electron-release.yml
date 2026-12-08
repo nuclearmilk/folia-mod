@@ -12,9 +12,20 @@ on:
         required: false
         default: false
         type: boolean
+      publish_from_run_id:
+        description: 'Optional existing Publish Realeco run ID whose built artifacts should be published directly'
+        required: false
+        default: ''
+        type: string
+      include_macos:
+        description: 'Include macOS build job in the matrix'
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: realeco-release
@@ -110,12 +121,12 @@ jobs:
   build:
     name: Build Realeco on ${{ matrix.os }}
     needs: [validate-release, prepare-release]
-    if: needs.validate-release.outputs.should_build == 'true' && github.event.inputs.publish_aur_only != 'true'
+    if: needs.validate-release.outputs.should_build == 'true' && github.event.inputs.publish_aur_only != 'true' && github.event.inputs.publish_from_run_id == ''
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event.inputs.include_macos == 'false' && '["ubuntu-latest","ubuntu-24.04-arm","windows-latest"]' || '["ubuntu-latest","ubuntu-24.04-arm","windows-latest","macos-latest"]') }}
 
     steps:
       - name: Check out Git repository
@@ -245,18 +256,27 @@ jobs:
           retention-days: 14
 
   publish-release:
-    name: Publish Realeco draft
-    needs: [validate-release, build]
-    if: needs.validate-release.outputs.should_build == 'true' && github.event.inputs.publish_aur_only != 'true'
+    name: Publish Realeco release
+    needs: [validate-release, prepare-release, build]
+    if: always() && needs.validate-release.outputs.should_build == 'true' && github.event.inputs.publish_aur_only != 'true' && (github.event.inputs.publish_from_run_id != '' || needs.build.result == 'success' || needs.build.result == 'failure' || needs.build.result == 'cancelled')
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download packaged artifacts
+      - name: Download packaged artifacts (current run)
+        if: github.event.inputs.publish_from_run_id == ''
         uses: actions/download-artifact@v7
         with:
           path: realeco-artifacts
 
-      - name: Publish GitHub draft release
+      - name: Download packaged artifacts (existing run)
+        if: github.event.inputs.publish_from_run_id != ''
+        uses: actions/download-artifact@v7
+        with:
+          path: realeco-artifacts
+          run-id: ${{ github.event.inputs.publish_from_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
@@ -264,6 +284,10 @@ jobs:
         run: |
           NOTES_FILE=$(find realeco-artifacts -type f -name 'release-notes.md' | head -n 1)
           mapfile -d '' files < <(find realeco-artifacts -type f ! -name 'release-notes.md' -print0)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No release artifacts were found to publish." >&2
+            exit 1
+          fi
           if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${RELEASE_TAG}" "${files[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
             gh release edit "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --title "Realeco ${RELEASE_TAG}" --notes-file "${NOTES_FILE}" --draft=false
