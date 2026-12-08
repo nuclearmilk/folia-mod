@@ -7,6 +7,7 @@ import { UI_ZOOM_STEPS, readUiZoomStep } from '../../../../utils/uiZoom';
 import { Group, Reveal, Row, Select, Toggle, Segmented, option, type SettingsGroupDef, type SettingsOptionDef } from '../kit';
 import { WallpaperDisplayRow } from './desktop/WallpaperDisplayRow';
 import { hasWallpaperDisplayChoice } from './desktop/wallpaperDisplays';
+import { TaskbarLyricsGroup, TASKBAR_LYRICS_OPTIONS } from './desktop/TaskbarLyricsGroup';
 
 // src/components/modal/settings/pages/DesktopPage.tsx
 // The 桌面 page (desktop app only): the main window's page zoom (界面缩放, #1264), what it does with
@@ -32,12 +33,16 @@ const O = {
 
 const PLATFORM = typeof window === 'undefined' ? undefined : window.electron?.platform;
 const IS_MAC = PLATFORM === 'darwin';
+const IS_WINDOWS = PLATFORM === 'win32';
 const HAS_WALLPAPER_MODE = IS_MAC || PLATFORM === 'win32' || PLATFORM === 'linux';
 const UI_ZOOM_CHOICES = UI_ZOOM_STEPS.map(step => ({ value: String(step), label: `${step}%` }));
 const MAC_ONLY: SettingsOptionDef[] = [O.nativeMacFullscreen, O.nativeMacTrafficLights, O.wallpaperDock];
 
-// The search lists the two macOS rows only on macOS.
-export const OPTIONS: SettingsOptionDef[] = Object.values(O).filter(row => IS_MAC || !MAC_ONLY.includes(row));
+// The search lists the two macOS rows only on macOS, and Windows taskbar lyrics only on Windows.
+export const OPTIONS: SettingsOptionDef[] = [
+    ...Object.values(O).filter(row => IS_MAC || !MAC_ONLY.includes(row)),
+    ...(IS_WINDOWS ? TASKBAR_LYRICS_OPTIONS : []),
+];
 
 const DesktopPage: React.FC = () => {
     const { t } = useTranslation();
@@ -138,6 +143,7 @@ const DesktopPage: React.FC = () => {
                     </Row>
                 )}
             </Group>
+            {IS_WINDOWS && <TaskbarLyricsGroup />}
         </>
     );
 };

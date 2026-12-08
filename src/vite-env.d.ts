@@ -1089,6 +1089,13 @@ declare global {
       setLyricApiEnabled: (enabled: boolean) => Promise<import('./types/lyricApi').LyricApiStatus>;
       publishLyricApiData: (lyrics: import('./types').LyricData | null, offset: number, clipStartMs?: number) => Promise<boolean>;
       onLyricApiStatusChanged: (callback: (status: import('./types/lyricApi').LyricApiStatus) => void) => () => void;
+      getTaskbarLyricsStatus: () => Promise<import('./types/taskbarLyrics').TaskbarLyricsStatus>;
+      setTaskbarLyricsEnabled: (enabled: boolean) => Promise<import('./types/taskbarLyrics').TaskbarLyricsStatus>;
+      updateTaskbarLyricsConfig: (patch: import('./types/taskbarLyrics').TaskbarLyricsConfigPatch) => Promise<import('./types/taskbarLyrics').TaskbarLyricsStatus>;
+      publishTaskbarLyricsState: (state: import('./types/taskbarLyrics').TaskbarLyricsStatePayload) => Promise<boolean>;
+      publishTaskbarLyricsData: (lyricsPayload: import('./types/taskbarLyrics').TaskbarLyricsDataPayload) => Promise<boolean>;
+      onTaskbarLyricsStatusChanged: (callback: (status: import('./types/taskbarLyrics').TaskbarLyricsStatus) => void) => () => void;
+      onTaskbarLyricsControl: (callback: (control: import('./types/taskbarLyrics').TaskbarLyricsControlEvent) => void) => () => void;
       getDiscordPresenceStatus: () => Promise<ElectronDiscordPresenceStatus>;
       publishDiscordPresenceSnapshot: (snapshot: ElectronDiscordPresenceSnapshot) => Promise<ElectronDiscordPresenceStatus>;
       getPlaybackSyncBridgeStatus: () => Promise<ElectronPlaybackSyncBridgeStatus>;

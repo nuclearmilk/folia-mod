@@ -276,6 +276,21 @@ contextBridge.exposeInMainWorld('electron', {
         ipcRenderer.on('lyric-api-status-changed', listener);
         return () => ipcRenderer.removeListener('lyric-api-status-changed', listener);
     },
+    getTaskbarLyricsStatus: () => ipcRenderer.invoke('taskbar-lyrics-get-status'),
+    setTaskbarLyricsEnabled: (enabled) => ipcRenderer.invoke('taskbar-lyrics-set-enabled', enabled),
+    updateTaskbarLyricsConfig: (patch) => ipcRenderer.invoke('taskbar-lyrics-update-config', patch),
+    publishTaskbarLyricsState: (state) => ipcRenderer.invoke('taskbar-lyrics-publish-state', state),
+    publishTaskbarLyricsData: (lyricsPayload) => ipcRenderer.invoke('taskbar-lyrics-publish-lyrics', lyricsPayload),
+    onTaskbarLyricsStatusChanged: (callback) => {
+        const listener = (_event, status) => callback(status);
+        ipcRenderer.on('taskbar-lyrics-status-changed', listener);
+        return () => ipcRenderer.removeListener('taskbar-lyrics-status-changed', listener);
+    },
+    onTaskbarLyricsControl: (callback) => {
+        const listener = (_event, control) => callback(control);
+        ipcRenderer.on('taskbar-lyrics-control', listener);
+        return () => ipcRenderer.removeListener('taskbar-lyrics-control', listener);
+    },
     getDiscordPresenceStatus: () => ipcRenderer.invoke('discord-presence-get-status'),
     publishDiscordPresenceSnapshot: (snapshot) => ipcRenderer.invoke('discord-presence-publish-snapshot', snapshot),
     getPlaybackSyncBridgeStatus: () => ipcRenderer.invoke('playback-sync-bridge-get-status'),

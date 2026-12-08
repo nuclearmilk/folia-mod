@@ -40,6 +40,7 @@ import { errorMessage } from '../../../../utils/errorText';
 import { getObservedMedia } from '../../../../services/hifi/hifiMediaShim';
 import { seekHifiRoute } from '../../../hifi/hifiRouteTransport';
 import { seekExternalPlayback } from '../../../../services/onlineMusic/externalPlayback';
+import { useTaskbarLyricsBridge } from './useTaskbarLyricsBridge';
 
 // Bridges Electron-specific shell features without coupling to UI components.
 const DISCORD_PRESENCE_SNAPSHOT_INTERVAL_MS = 1000;
@@ -804,6 +805,29 @@ export const useElectronPlaybackBridge = ({
             void onExternalPlayRequest(request);
         });
     }, [onExternalPlayRequest]);
+
+    useTaskbarLyricsBridge({
+        isElectronWindow,
+        currentSong,
+        lyrics,
+        coverUrl,
+        duration,
+        playerState,
+        audioSrc,
+        lyricTimelineOffsetMs,
+        audioRef,
+        getDisplayAudioElement,
+        isNowPlayingStageActive,
+        externalTrackTitle,
+        externalTrackArtist,
+        isNowPlayingControlDisabledRef,
+        taskbarHasTrackRef,
+        taskbarPlayerStateRef,
+        mediaSessionPlayRef,
+        mediaSessionPauseRef,
+        mediaSessionPrevRef,
+        mediaSessionNextRef,
+    });
 
     // Wrapped so the callbacks this hook hands back keep one identity for the app's lifetime. They
     // are all invoked from events or effects, and their churn was what kept every build*Model memo

@@ -97,6 +97,7 @@ const { createDisplaySleepBlocker } = require('./displaySleepBlocker.cjs');
 const { createVideoExportFileWriter } = require('./videoExportFileWriter.cjs');
 const { finalizeVideoExportFile } = require('./videoExportMp4.cjs');
 const { createLyricApi } = require('./lyricApi.cjs');
+const { createTaskbarLyricsController } = require('./taskbarLyrics/taskbarLyricsController.cjs');
 const { createLocalCoverAssetStore, getLocalCoverAssetDirectory } = require('./localCoverAssets.cjs');
 const {
   compareVersions,
@@ -652,6 +653,23 @@ function resolveWallpaperHelperPath() {
   }
   const candidate = path.join(process.resourcesPath, 'folia-wallpaper-helper.exe');
   return fs.existsSync(candidate) ? candidate : null;
+}
+
+function resolveTaskbarLyricsHelperPath() {
+  if (process.platform !== 'win32') {
+    return null;
+  }
+  const override = process.env.FOLIA_TASKBAR_LYRICS_PATH;
+  if (override) {
+    const resolved = path.isAbsolute(override) ? override : path.resolve(__dirname, '..', override);
+    return fs.existsSync(resolved) ? resolved : null;
+  }
+  const packagedCandidate = path.join(process.resourcesPath, 'taskbar-lyrics.exe');
+  if (fs.existsSync(packagedCandidate)) {
+    return packagedCandidate;
+  }
+  const devCandidate = path.join(__dirname, '..', 'build', 'taskbar-lyrics.exe');
+  return fs.existsSync(devCandidate) ? devCandidate : null;
 }
 function refreshWindowsDesktopWallpaper() {
   if (process.platform !== 'win32') {
@@ -2977,6 +2995,21 @@ const lyricApi = createLyricApi({
   getMainWindow: () => mainWindow,
   enabledSettingKey: LYRIC_API_ENABLED_SETTING_KEY,
   port: DEFAULT_LYRIC_API_PORT,
+});
+
+const taskbarLyrics = createTaskbarLyricsController({
+  store,
+  resolveHelperPath: resolveTaskbarLyricsHelperPath,
+  onStatusChange: (status) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('taskbar-lyrics-status-changed', status);
+    }
+  },
+  onControl: (control) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('taskbar-lyrics-control', control);
+    }
+  },
 });
 
 const discordPresence = createDiscordPresenceController({
@@ -6335,6 +6368,7 @@ function recreateMainWindowWithTransparencyMode(enabled, handoff = null) {
   const reattachWindowsWallpaper = process.platform === 'win32' && isWindowsWallpaperMode();
   if (reattachWindowsWallpaper) {
     windowsWallpaper.detach();
+  taskbarLyrics.stop();
   }
 
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -6534,6 +6568,7 @@ app.whenReady().then(async () => {
     console.error('[OBS] Failed to start browser source server during app startup', error);
   }
   await lyricApi.start();
+  taskbarLyrics.startIfEnabled();
   ensureTray();
   // macOS wallpaper: create the controller once userData is available and recover a Dock left
   // auto-hidden by a crashed wallpaper session. Recovery is enqueued FIRST on the Dock op queue
@@ -6809,6 +6844,7 @@ app.on('before-quit', (event) => {
   // parented leaves its last frame stuck on the desktop. killHelper() is the fallback for
   // anything that races the graceful path (the helper also self-detaches on stdin EOF).
   windowsWallpaper.detach();
+  taskbarLyrics.stop();
   // macOS wallpaper: stop the event tap and restore the Dock. Tap/level state dies with the
   // process, but the Dock is SYSTEM state — the async restore chain could be cut short by the
   // process exiting mid-way, so restore synchronously (execFileSync + killall Dock).
@@ -7819,6 +7855,41 @@ ipcMain.handle('lyric-api-publish', (event, lyrics, offset, clipStartMs) => {
     return false;
   }
   return lyricApi.publishLyricData(lyrics, offset, clipStartMs);
+});
+
+ipcMain.handle('taskbar-lyrics-get-status', (event) => {
+  if (!isTrustedMainWindowContents(event.sender)) {
+    throw new Error('Untrusted renderer attempted to read Taskbar Lyrics status.');
+  }
+  return taskbarLyrics.getStatus();
+});
+
+ipcMain.handle('taskbar-lyrics-set-enabled', (event, enabled) => {
+  if (!isTrustedMainWindowContents(event.sender)) {
+    throw new Error('Untrusted renderer attempted to change Taskbar Lyrics state.');
+  }
+  return taskbarLyrics.setEnabled(Boolean(enabled));
+});
+
+ipcMain.handle('taskbar-lyrics-update-config', (event, patch) => {
+  if (!isTrustedMainWindowContents(event.sender)) {
+    throw new Error('Untrusted renderer attempted to update Taskbar Lyrics config.');
+  }
+  return taskbarLyrics.updateConfig(patch);
+});
+
+ipcMain.handle('taskbar-lyrics-publish-state', (event, state) => {
+  if (!isTrustedMainWindowContents(event.sender)) {
+    return false;
+  }
+  return taskbarLyrics.publishState(state);
+});
+
+ipcMain.handle('taskbar-lyrics-publish-lyrics', (event, lyricsPayload) => {
+  if (!isTrustedMainWindowContents(event.sender)) {
+    return false;
+  }
+  return taskbarLyrics.publishLyrics(lyricsPayload);
 });
 
 ipcMain.handle('discord-presence-get-status', (event) => {
