@@ -93,6 +93,7 @@ packaging/windows/wallpaper-helper/target/
 
 # Built/staged by packaging/windows/build-taskbar-lyrics.mjs (Windows native taskbar lyrics helper).
 build/taskbar-lyrics.exe
+.taskbar-lyrics-src/
 
 # Local Rust Spout sender build artifacts.
 build/folia-spout-sender.exe

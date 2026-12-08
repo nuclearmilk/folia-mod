@@ -3,27 +3,24 @@
 </p>
 
 <div align="center">
-<a href="https://trendshift.io/repositories/71740?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-71740" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/71740" alt="chthollyphile%2Ffolia-major | Trendshift" width="250" height="55"/></a>
 
-# Folia
+# Folia Mod
 
-Lyrics Reimagined // 辞曲新境
+Lyrics Reimagined // 辞曲新境（个人增强发行版）
 
 简体中文 | [English](README.en.md)
 
-[![GitHub release](https://img.shields.io/github/v/release/chthollyphile/folia-major?label=release)](https://github.com/chthollyphile/folia-major/releases)
-[![License](https://img.shields.io/github/license/chthollyphile/folia-major)](https://github.com/chthollyphile/folia-major/blob/main/LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/chthollyphile/folia-major?style=social)](https://github.com/chthollyphile/folia-major/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/nuclearmilk/folia-mod?label=release)](https://github.com/nuclearmilk/folia-mod/releases)
+[![License](https://img.shields.io/github/license/nuclearmilk/folia-mod)](https://github.com/nuclearmilk/folia-mod/blob/main/LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/nuclearmilk/folia-mod?style=social)](https://github.com/nuclearmilk/folia-mod/stargazers)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D24-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/chthollyphile/folia-major)
-[![Discord](https://img.shields.io/discord/1541051241822687232?logo=discord&logoColor=white&label=Join%20our%20Discord)](https://discord.gg/dMDBTHxeKd)
-<!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-35-orange.svg?style=flat-square)](CONTRIBUTORS.md)
-<!-- ALL-CONTRIBUTORS-BADGE:END -->
+[![Taskbar Lyrics](https://img.shields.io/badge/plugin-taskbar--lyrics-00aeec?logo=rust&logoColor=white)](https://github.com/nuclearmilk/taskbar-lyrics)
 
-[获取方式](https://github.com/chthollyphile/folia-major#%E8%8E%B7%E5%8F%96%E6%96%B9%E5%BC%8F)
+[下载安装包](https://github.com/nuclearmilk/folia-mod/releases/latest)
 ·
-[Vercel 部署](https://vercel.com/new/clone?repository-url=https://github.com/chthollyphile/folia-major)
+[独立任务栏歌词插件](https://github.com/nuclearmilk/taskbar-lyrics)
+·
+[上游原项目](https://github.com/chthollyphile/folia-major)
 ·
 [使用指南](https://folia-site.cielaniska.top/guide/)
 ·
@@ -33,19 +30,25 @@ Lyrics Reimagined // 辞曲新境
 
 ## 项目简介
 
-Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，支持网易云、酷狗、QQ 音乐、Navidrome 和本地音乐库，桌面端还支持波点音乐、YouTube Music 和 Spotify，通过智能歌词匹配，AI生成配色主题，以及多种全屏歌词动画为用户提供独特的听歌体验。
+**Folia Mod** 是基于开源沉浸式歌词播放器 [chthollyphile/folia-major](https://github.com/chthollyphile/folia-major)（AGPL-3.0）二次开发的个人增强版本。在持续跟进上游全屏歌词动效、Folium 2.0 音源模组系统、聚合歌单与 AI 主题生成的基础上，重点强化了 **Windows 原生任务栏歌词**、**哔哩哔哩（Bilibili）音视频播放** 与 **切歌/歌词加载速度**。
 
-提供基于Electron的 windows/ macOS/ Linux 桌面端版本与基于 Node.js 的 Web 版本，支持多平台部署。
+## ✨ 本魔改版新增与增强功能
 
-如果希望能够在移动设备上使用，或在浏览器上体验，可以选择[一键部署到 Vercel](https://folia-site.cielaniska.top/guide/deploy-vercel) 的 Web 版本，或自行部署到其他支持 Node.js 的平台。
+| 功能 | 说明 |
+| --- | --- |
+| **Windows 10/11 原生任务栏歌词** | 内置 Rust + Direct2D/DirectWrite 原生侧车程序（`taskbar-lyrics.exe`），在 **「设置 → 桌面 → Windows 任务栏歌词」** 一键启用。通过 `--folia-ipc` 直连 Folia 实时时间轴、逐字/音节歌词、翻译与本地/在线封面，零二次搜词延迟。支持 **封面双色莫奈渐变 + 15% 宽羽化逐字扫光**、**开始菜单专辑封面覆盖（独立鼠标穿透 / 拖拽微调 / 滚轮缩放）**、**文字左/中/右对齐**、**双语对照翻译独立配色/流光/同步扫光**，设置页与托盘菜单实时双向同步。独立通用版亦开源于 [nuclearmilk/taskbar-lyrics](https://github.com/nuclearmilk/taskbar-lyrics)。 |
+| **哔哩哔哩（Bilibili）音源与分P播放** | 内置 B 站扫码登录、全站音视频搜索、多 P 分集选择弹窗、个人收藏夹同步及自动防盗链 Referer 媒体代理，让 B 站音乐与二创视频也能享受 Folia 沉浸式歌词与可视化动效。 |
+| **混合聚合歌单与旧收藏夹无损迁移** | 接入上游全新「Folia 聚合歌单」，并自动无损迁移/补迁旧版魔改的多平台混合收藏夹（含本地、B 站、网易云等曲目及封面）。 |
+| **起播与歌词加载加速** | 优化切歌管线实现音频优先起播与歌词缓存复用，并将网易云歌词与副歌区段改为并行请求，缩短切歌等待时间。 |
+| **独立仓库更新通道** | 应用内更新检查、帮助页链接与问题反馈均指向 `nuclearmilk/folia-mod`，方便直接获取本分支的新版本安装包。 |
 
 ## 快速下载
 
 > [!TIP]
-> - **GitHub**：[Latest Release](https://github.com/chthollyphile/folia-major/releases/latest)，提供 Windows / macOS / Linux 全平台安装包。
-> - **网盘**：[夸克网盘](https://pan.quark.cn/s/6e4c6fa3bc6f) · [百度云](https://pan.baidu.com/s/1f0x3g-8PMcNCO-TJ5z1rPw?pwd=flia)（提取码 `flia`），适合国内网络，仅提供 Windows 与 Apple silicon 的正式版安装包。
+> - **GitHub Releases**：前往 [nuclearmilk/folia-mod Latest Release](https://github.com/nuclearmilk/folia-mod/releases/latest) 下载 Windows（内置任务栏歌词组件）、macOS 与 Linux 安装包。
+> - **独立版任务栏歌词**（给其他音乐软件使用）：前往 [nuclearmilk/taskbar-lyrics](https://github.com/nuclearmilk/taskbar-lyrics)。
 >
-> 更多获取方式（Web 部署、Docker、AUR、Flatpak、移动端）见下方 [获取方式](#获取方式)。
+> 更多获取方式（Web 部署、Docker、移动端）见下方 [获取方式](#获取方式)。
 
 ## 展示
 
@@ -154,13 +157,9 @@ Vercel 与 Cloudflare 上的 QQ 音乐不再需要额外部署一个常驻 API �
 
 ### 直接下载
 
-- **Windows / macOS / Linux**: 最新版本的安装包请前往 [Releases 页面](https://github.com/chthollyphile/folia-major/releases/latest) 下载。
-- **Arch Linux**: 可通过 AUR 获取 [folia-major-bin](https://aur.archlinux.org/packages/folia-major-bin)。
-- **Flatpak**: 社区提供的第三方 flatpak，详情见 [Flatpark](https://flatpark.org/apps/top.izuna.foliamajor/)。
-- **Android**: 社区第三方移植版见下方 [移动端](#移动端)。
-
-> [!IMPORTANT]
-> 如果国内网络从 GitHub Releases 下载较慢，可以使用 [夸克网盘](https://pan.quark.cn/s/6e4c6fa3bc6f) 或 [百度云](https://pan.baidu.com/s/1f0x3g-8PMcNCO-TJ5z1rPw?pwd=flia) 下载。网盘链接仅提供 Windows 与 Apple silicon 的正式版安装包.
+- **Windows / macOS / Linux**: 最新版本的安装包请前往 [nuclearmilk/folia-mod Releases 页面](https://github.com/nuclearmilk/folia-mod/releases/latest) 下载。
+- **独立通用版任务栏歌词**: [nuclearmilk/taskbar-lyrics](https://github.com/nuclearmilk/taskbar-lyrics)。
+- **上游原版**: [chthollyphile/folia-major](https://github.com/chthollyphile/folia-major)（含上游 AUR / Flatpak / 社区安卓移植版）。
 
 > [!WARNING]
 > **装了卡巴斯基，Folia 打开后是黑窗口并弹出崩溃提示？**
