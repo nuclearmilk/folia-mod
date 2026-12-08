@@ -2,6 +2,7 @@ import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button, Reveal, Row } from '../kit';
+import { getRepositorySlug } from '../../../../utils/buildProvenance';
 import { useSettingsPage } from './settingsPageContext';
 
 // src/components/modal/settings/pages/ChinaDrivesRow.tsx
@@ -18,9 +19,11 @@ type ChinaDrivesRowProps = {
     quiet?: boolean;
 };
 
-/** The drives hold the stable channel's Windows and macOS installers only. */
+/** Only offer the upstream author's China cloud drives on upstream builds; fork builds update directly via their own GitHub Releases. */
 export const offersChinaDrives = (updateStatus: ElectronUpdateStatus | null, channel: string): boolean => (
-    channel === 'realeco' && updateStatus?.platform !== 'linux'
+    getRepositorySlug() === 'chthollyphile/folia-major'
+    && channel === 'realeco'
+    && updateStatus?.platform !== 'linux'
 );
 
 export const ChinaDrivesRow: React.FC<ChinaDrivesRowProps> = ({ sub, quiet }) => {

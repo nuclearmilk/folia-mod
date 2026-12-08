@@ -1,5 +1,6 @@
 import type { LoginDiagnosticLine, LoginFailureKind, LoginSelfCheckError, LoginSelfCheckHost, LoginSelfCheckResult, OnlineProviderId } from '../../../types/onlineMusic';
 import type { LoginFailure } from '../../../types/loginFailure';
+import { getRepositoryUrl } from '../../../utils/buildProvenance';
 
 // src/services/onlineMusic/login/loginDiagnosticReport.ts
 // 扫码登录诊断报告的格式。报告是给用户原样贴进 issue 的，所以用固定的英文字段、包在代码块里，
@@ -206,7 +207,7 @@ export const formatLoginDiagnosticReport = ({
     '```',
 ].join('\n');
 
-const FOLIA_NEW_ISSUE_URL = 'https://github.com/chthollyphile/folia-major/issues/new';
+const getFoliaNewIssueUrl = (): string => `${getRepositoryUrl()}/issues/new`;
 // GitHub 对过长的 new-issue 链接会直接报错；超过这个长度就不把报告塞进链接，改让用户粘贴剪贴板里的内容。
 const MAX_ISSUE_URL_LENGTH = 7000;
 
@@ -221,7 +222,8 @@ export const buildLoginIssueUrl = ({
     pasteHint: string;
 }): string => {
     const title = `[QR login] ${providerId} login failed`;
-    const build = (body: string) => `${FOLIA_NEW_ISSUE_URL}?${new URLSearchParams({ title, body }).toString()}`;
+    const newIssueUrl = getFoliaNewIssueUrl();
+    const build = (body: string) => `${newIssueUrl}?${new URLSearchParams({ title, body }).toString()}`;
     // 报告为空说明生成或复制失败了，同样只留粘贴提示。
     const withReport = report ? build(report) : '';
     return withReport && withReport.length <= MAX_ISSUE_URL_LENGTH ? withReport : build(pasteHint);

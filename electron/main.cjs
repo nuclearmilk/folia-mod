@@ -2769,11 +2769,22 @@ const MOD_SYSTEM_ENABLED_SETTING_KEY = 'MOD_SYSTEM_ENABLED';
 const DEFAULT_STAGE_API_PORT = 32107;
 const DEFAULT_OBS_BROWSER_SOURCE_PORT = 32108;
 const DEFAULT_LYRIC_API_PORT = 32109;
-const FOLIA_RELEASES_URL = 'https://github.com/nuclearmilk/folia-mod/releases';
-const FOLIA_GITHUB_REPOSITORY = {
-  owner: 'nuclearmilk',
-  repo: 'folia-mod',
-};
+const FOLIA_GITHUB_REPOSITORY = (() => {
+  try {
+    const pkg = require('../package.json');
+    const publishList = Array.isArray(pkg?.build?.publish)
+      ? pkg.build.publish
+      : pkg?.build?.publish ? [pkg.build.publish] : [];
+    const githubEntry = publishList.find((item) => item?.provider === 'github' && item?.owner && item?.repo);
+    if (githubEntry) {
+      return { owner: String(githubEntry.owner), repo: String(githubEntry.repo) };
+    }
+  } catch {
+    // fallback below
+  }
+  return { owner: 'nuclearmilk', repo: 'folia-mod' };
+})();
+const FOLIA_RELEASES_URL = `https://github.com/${FOLIA_GITHUB_REPOSITORY.owner}/${FOLIA_GITHUB_REPOSITORY.repo}/releases`;
 const WINDOWS_APP_USER_MODEL_ID = 'top.izuna.foliamajor';
 const REMOTE_CONTROL_WINDOW_TITLE = 'Folia Remote';
 const WINDOW_PLAYBACK_HANDOFF_REQUEST_TIMEOUT_MS = 800;

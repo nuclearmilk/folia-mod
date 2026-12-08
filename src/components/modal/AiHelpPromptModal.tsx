@@ -6,6 +6,7 @@ import { Sheet, SheetButton } from '../shared/Sheet';
 import { Group, Row, Value, type SettingsGroupDef } from './settings/kit';
 import { copyText } from '../../utils/system/clipboard';
 import { openOutsideLink } from '../../utils/system/outsideLink';
+import { getRepositoryUrl } from '../../utils/buildProvenance';
 import { iconLabel } from './settings/pages/iconLabel';
 
 // src/components/modal/AiHelpPromptModal.tsx
@@ -14,7 +15,7 @@ import { iconLabel } from './settings/pages/iconLabel';
 
 const FOLIA_GUIDE_URL = 'https://folia-site.cielaniska.top/guide/llm-routing';
 const FOLIA_DOCS_URL = 'https://folia-site.cielaniska.top/guide/';
-const FOLIA_REPOSITORY_URL = 'https://github.com/chthollyphile/folia-major';
+const FOLIA_REPOSITORY_URL = getRepositoryUrl();
 
 const LINKS: SettingsGroupDef = { id: 'aiHelpLinks', titleKey: 'aiHelp.title' };
 const ASK_AI: SettingsGroupDef = { id: 'aiHelpPrompt', titleKey: 'aiHelp.askAiTitle' };

@@ -17,6 +17,17 @@ export const getBuildKind = (): BuildKind => {
     return kind === 'official' || kind === 'self-hosted' ? kind : 'unofficial';
 };
 
+const DEFAULT_REPOSITORY_SLUG = 'nuclearmilk/folia-mod';
+const REPO_SLUG_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/** Resolve the active GitHub repository (`owner/repo`) from build-time metadata, falling back to `nuclearmilk/folia-mod`. */
+export const getRepositorySlug = (): string => {
+    const repo = typeof __BUILD_REPO__ === 'undefined' ? '' : String(__BUILD_REPO__).trim();
+    return REPO_SLUG_PATTERN.test(repo) ? repo : DEFAULT_REPOSITORY_SLUG;
+};
+
+export const getRepositoryUrl = (): string => `https://github.com/${getRepositorySlug()}`;
+
 /** 诊断报告里的 build 行：`official (owner/repo@commit)`、`self-hosted vercel (...)` 或 `unofficial (...)`。 */
 export const formatBuildProvenance = (): string => {
     const repo = typeof __BUILD_REPO__ === 'undefined' ? 'unknown' : __BUILD_REPO__;
