@@ -52,6 +52,8 @@ const offendersOf = (
     .map(specifier => `${file} -> ${specifier}`));
 
 const CORE = 'src/library/core';
+/** 全量设置导出的键名单：它按名字声明哪些键跟着走、哪些不跟着走，自己不读写任何一个。 */
+const SETTINGS_CATALOG = 'src/services/settingsTransfer/settingsCatalog.ts';
 const CORE_FILES = listSources(CORE);
 /** 一个仓库内路径（解析过的说明符）在 core 的哪一层；不在 core 里是 null。 */
 const layerOf = (target: string) => libraryLayerOf(target);
@@ -159,12 +161,15 @@ describe('library core layer boundaries', () => {
         expect(offenders).toEqual([]);
     });
 
+    // This test and the two further down that end in 30_000 (the directory rules, the home orchestration) read every
+    // source file under src/: next to the suite's real source builds (buildSources.test.ts) that goes past the default
+    // 5 s on a Windows machine, so each gets a limit of its own.
     it('lets nothing outside the suites reach into a suite except the registry', () => {
         const files = listSources('src').filter(file => !/^src\/library\/(suites\/|registry\.ts$)/.test(file));
         const offenders = offendersOf(files, target => /^src\/library\/suites\//.test(target), allSpecifiersOf);
         expect(files).toEqual(expect.arrayContaining(['src/components/app/Home.tsx', 'src/library/app/GridViewOverlayHost.tsx']));
         expect(offenders).toEqual([]);
-    });
+    }, 30_000);
 
     it('keeps the account host suite-agnostic: it resolves the account surface through the registry (A5)', () => {
         // 登录弹窗、确认框与它们的展示组件属于渲染 account surface 的那套 suite；宿主只经 registry 解析，
@@ -193,24 +198,30 @@ describe('library core layer boundaries', () => {
             /\/(gridMapBatch|gridMapSearch|gridItemVisibility)\.ts$/.test(file)
         ))).toEqual([]);
         // 隐藏表只有一个持有者：core 的隐藏 store（网格滑条与 GridMap 都经它读写）。
-        expect(listSources('src').filter(file => read(file).includes("'hidden_grid_playlists'")))
+        // 全量设置导出的排除名单要写明这个键为什么不跟着走，那是提到它，不是持有它：名单里写下的
+        // 键没有一个被读写（settingsCatalog 只声明），键的读写仍只在 store 里。
+        expect(listSources('src')
+            .filter(file => file !== SETTINGS_CATALOG)
+            .filter(file => read(file).includes("'hidden_grid_playlists'")))
             .toEqual([`${CORE}/collection/useHiddenCollectionsStore.ts`]);
-    });
+    }, 30_000);
 
     it('keeps the home orchestration in core: the grid home views call no library or Navidrome service', () => {
         // P3.3：来源 / 页签、在线首页数据、导入、Navidrome 概览、文件夹树都在 core（model / services / bindings），
         // 网格的首页视图只做展示（omni 只剩 Grid3D 的二维码登录与账户切换在用）。
         const HOME_VIEWS = ['Grid3D.tsx', 'LocalGrid3DView.tsx', 'NavidromeGrid3DView.tsx'].map(name => `src/library/suites/grid/home/${name}`);
         const offenders = offendersOf(HOME_VIEWS, target => (
-            /^src\/services\/(localMusicService|localPlaylistFileService|localLibraryDirectoryTree|localLibraryAvailability|navidromeService)$/.test(target)
+            /^src\/services\/(localMusicService|foliaPlaylist\/\w+|localLibraryDirectoryTree|localLibraryAvailability|navidromeService)$/.test(target)
             || /^src\/hooks\/useLocalLibraryCatalog$/.test(target)
         ), allSpecifiersOf);
         expect(offenders).toEqual([]);
         expect(listSources('src/library/suites/grid/home').filter(file => /\/(localGrid3DModel|useNavidromeGridLibrary)\.ts$/.test(file))).toEqual([]);
-        // Navidrome section 记忆只有一个持有者：core 的 store。
-        expect(listSources('src').filter(file => read(file).includes("'folia_navidrome_last_section'")))
+        // Navidrome section 记忆只有一个持有者：core 的 store。排除名单只提到这个键（同上）。
+        expect(listSources('src')
+            .filter(file => file !== SETTINGS_CATALOG)
+            .filter(file => read(file).includes("'folia_navidrome_last_section'")))
             .toEqual([`${CORE}/home/navidrome/useNavidromeHomeSectionStore.ts`]);
-    });
+    }, 30_000);
 
     it('keeps the artist data in core: the grid artist page loads nothing itself', () => {
         // P4.1：歌手页的数据是宿主持有的歌手资源（core/artist/artistResource.service），本地歌手由宿主的 catalog 派生；

@@ -22,12 +22,17 @@ Folia 的架构检查和 lint。检查发现的每个问题都带一个代码，
 ## 规则从哪来
 
 - **分层边界**（1xx、2xx）：规则在 [`rules.mjs`](rules.mjs)。代码地图 `docs/CODEMAP.md` 也读这份规则。
+  - Folium 2.0 的音源模组（`sources/<id>/`）三条：D130 不 import 宿主（`src/`、`electron/`、`shared/`），D131 宿主只有
+    `src/services/onlineMusic/web/*` 可以 import `sources/*/core`，D132 音源之间不互相 import。D130、D132 连 `import type` 也算
+    （规则带 `types: true`：它们管的是编译边界，`sources/` 只对着 `mods/folium.d.ts` 和 kit 编译），其余规则只看值导入。
+    D110（界面与状态层不直连平台）同时查 `src/services/onlineMusic/**` 的 Provider / Transport 和 `sources/**`，九家搬的过程中两边都在。
+    包名导入的 kit（`@folia/folium-source-kit`）经模块图的别名进图；`sources/` 里对 npm 包的导入不进图，由构建脚本按声明管（`dev/sources/README.md`）。
 - **目录归属存疑**（D190）的例外：用相对路径 `import.meta.glob` 收集同目录文件的注册表挪不了目录，登记在 [`rules.mjs`](rules.mjs) 的 `GLOB_PINNED_REGISTRIES`，指向它们的边不报 D190（现在只有 `tuningRegistry.ts`）。单测核对登记的文件还在用这种 glob。
 - **循环依赖**（D301）：只看模块加载时就会执行的导入。`import type`、只有动态 `import()` 的边不算。
 - **`@note` 注释被改动**（D506）：拿 diff 和比较基点比。AGENTS.md 规定，没有明确指令时不能删除、改写或翻译 `@note` 注释。保护范围是整条注释，包括 `@note` 那一行和紧跟在后面的注释续行。
 - **账号凭据写入点**（D604）：代表“谁登录着”的 `token`、`userid`、`cookie` 只能在 [`credentialWriters.mjs`](credentialWriters.mjs) 登记过的函数里写，每个函数还限定能写哪几个键（`*` 只放行运行时才知道的键）。起因是 #1104：处理每个响应的函数都能改写登录账号。新加一处写入要先登记，并说明它是只在确认的登录之后调用，还是自己挡掉了账号项。
   - 检查得到：`writeProviderSessionValue`（含改名导入）、`localStorage.setItem(getProviderSessionKey(…))`，以及酷狗桥接层的会话对象（`sessionCookies`、`cookies`、`ensureCookies()` 和它们的别名，只在那个文件里认）的成员赋值、整个重新赋值和 `Object.assign`。
-  - 检查不到：其他平台主进程里的会话仓库（spotify、ytm、qishui、bodian、fnmusic、QQ 包内部）、经中间变量拼出来的存储键、解构赋值、删除和清空。按函数名放行，登记过的函数里注册的回调也算在它名下。
+  - 检查不到：其他平台主进程里的会话仓库（spotify、ytm、bodian、fnmusic、QQ 包内部）、经中间变量拼出来的存储键、解构赋值、删除和清空。按函数名放行，登记过的函数里注册的回调也算在它名下。
 - **ESLint**（4xx）：配置在根目录的 [`eslint.config.mjs`](../../eslint.config.mjs)，包括 `typescript-eslint` strictTypeChecked、react-hooks、风格规则，以及本地插件 [`eslint/plugin.mjs`](eslint/plugin.mjs) 里的项目约定规则。没有专门代码的规则统一报 D490，并附上规则 id；`no-unnecessary-condition` 单独报 D491（warning，只提醒：一半是防运行环境的写法）。
   - 测试文件（`test/**`、`*.test.*`、`*.spec.*`）不管类型感知的严格规则和非空断言、`any`，只留抓漏写 await 之类真 bug 的几条（`no-floating-promises`、`no-misused-promises`、`await-thenable`、`no-array-delete`、`no-for-in-array`）。2026-11-08 拿 open PR 演习时，PR 里的 D490 九成在测试文件。
   - 解构时去掉一个字段（`const { a: _a, ...rest } = obj`）不算没用的变量（`ignoreRestSiblings`）；`no-control-regex` 关掉（这里的控制字符正则都是清洗用的）。
